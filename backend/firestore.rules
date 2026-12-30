@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isFaculty() {
+      return isAuthenticated() && request.auth.token.role == 'FACULTY';
+    }
+
+    function isOwnerStudent(studentId) {
+      return isAuthenticated() &&
+        request.auth.token.role == 'STUDENT' &&
+        request.auth.token.studentId == studentId;
+    }
+
+    function isSameDepartment(dept) {
+      return isFaculty() && (
+        request.auth.token.department == 'ALL' ||
+        request.auth.token.department == dept
+      );
+    }
+
+    // Collection A: intervention_history
+    match /intervention_history/{docId} {
+      allow read: if isOwnerStudent(resource.data.studentId) || isSameDepartment(resource.data.department);
+      allow create: if (isFaculty() && isSameDepartment(request.resource.data.department))
+                    || (isOwnerStudent(request.resource.data.studentId)
+                        && request.resource.data.subsequentMarks == null);
+      allow update: if isSameDepartment(resource.data.department)
+                    || (isOwnerStudent(resource.data.studentId)
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                           .hasOnly(['completionStatus', 'actualMinutes', 'studentFeedback', 'updatedAt']));
+      allow delete: if isSameDepartment(resource.data.department);
+    }
+
+    // Collection B: intervention_outcomes (faculty writes verified assessment outcomes only)
+    match /intervention_outcomes/{docId} {
+      allow read: if isOwnerStudent(resource.data.studentId) || isSameDepartment(resource.data.department);
+      allow create, update, delete: if isSameDepartment(request.resource.data.department);
+    }
+
+    // Collection C: recovery_plans
+    match /recovery_plans/{docId} {
+      allow read: if isOwnerStudent(resource.data.studentId) || isSameDepartment(resource.data.department);
+      allow create: if isSameDepartment(request.resource.data.department)
+                    || (isOwnerStudent(request.resource.data.studentId)
+                        && request.resource.data.facultyApprovalStatus == 'Pending Review');
+      allow update: if isSameDepartment(resource.data.department)
+                    || (isOwnerStudent(resource.data.studentId)
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                           .hasOnly(['selectedInterventions', 'completionPercentage', 'updatedAt']));
+      allow delete: if isSameDepartment(resource.data.department);
+    }
+  }
+}

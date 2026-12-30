@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix EduPredict AI - Academic Performance \u0026 Risk System",
+  "description": "AI-Powered Personalized Academic Performance Prediction and Recommendation System with student analytics, risk classification, what-if simulations, and faculty parent notification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
